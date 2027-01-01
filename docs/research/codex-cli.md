@@ -6,6 +6,7 @@
 - [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode) (was `developers.openai.com/codex/noninteractive`), read 2026-11-15.
 - [Config reference](https://learn.chatgpt.com/docs/config-file/config-reference) (was `developers.openai.com/codex/config-reference`), read 2026-11-15.
 - The model list of the person's account in `~/.codex/models_cache.json` (model slugs and effort levels only), read 2026-11-15.
+- `codex features list` and `codex exec` of Codex CLI 0.142.5, 0.169.0 and 0.180.0 (npm) against a local fake of the Responses API, run 2027-01-01.
 - One live `codex exec --json` tool call on 2026-11-15: it started a thread, then failed with an auth error (below).
 
 ## Conclusion
@@ -25,6 +26,7 @@ Codex CLI can stand in for `claude -p` in every reading. Every capability is doc
 | Usage | `turn.completed.usage`: `input_tokens` (includes cached), `cached_input_tokens`, `output_tokens`, `reasoning_output_tokens` | docs |
 | Cost | none: a ChatGPT subscription reports tokens, never dollars | docs |
 | Auth status | `codex login status` exits 0 and prints `Logged in using ChatGPT` | observed |
+| No shell | `-c features.shell_tool=false` removes the shell tool; without it, `sandbox_mode="read-only"` still runs `cat` on any file. `--strict-config` rejects an unknown switch, which 0.142.5 and 0.169.0 ignore otherwise | observed |
 | Isolation | `--ignore-user-config` (no user config, plugins or MCP; auth still read), `--ignore-rules`, `--skip-git-repo-check`, `-c project_doc_max_bytes=0` (no `AGENTS.md`), `-c sandbox_mode="read-only"`, `-c approval_policy="never"` | help, docs |
 
 ## Event stream (`--json`)

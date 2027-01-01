@@ -4,12 +4,14 @@ import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from fact_checker import server
 from fact_checker.adapters import llm_claude_cli
 from fact_checker.adapters.llm_claude_cli import ClaudeCLI
+from fact_checker.adapters.llm_codex_cli import CodexCLI
 from fake_servers import FakeServer
 from interview_fakes import (
     ANSWERS,
@@ -906,3 +908,34 @@ def test_cli_readings_get_no_keys(tmp_path, monkeypatch):
             assert value not in env, f"FAIL · the {provider} reading got a key of .env"
         assert f"PATH={tmp_path}" in env, f"FAIL · the {provider} reading lost PATH"
     assert "FORCE_PROMPT_CACHING_5M=1" in (tmp_path / "env.claude").read_text()
+
+
+# Inline 2027-01-01 · A Codex reading has no shell
+#
+# Story: A caption holds a prompt injection that asks Codex to read the helper's `.env` and to write a key into a flag.
+# Every Codex reading, also the next one of a conversation, starts with the shell turned off. It also starts with the
+# strict config check: a Codex that does not know the switch fails the reading, and never reads with a shell.
+# That the real Codex obeys both options is checked in tests/contracts/test_contract_codex_cli_no_shell.py.
+#
+# Setup: a fake `codex` command that writes its arguments to a log and answers `{}`; a conversation of two readings.
+
+def test_codex_reading_has_no_shell(tmp_path, monkeypatch):
+    log = tmp_path / "args.jsonl"
+    events = [{"type": "thread.started", "thread_id": "t"},
+              {"type": "item.completed", "item": {"type": "agent_message", "text": "{}"}},
+              {"type": "turn.completed", "usage": {"input_tokens": 1, "cached_input_tokens": 0, "output_tokens": 1}}]
+    script(tmp_path / "codex", "import json, sys\nsys.stdin.read()\n"
+                               f"open({str(log)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                               f"for event in {events!r}:\n    print(json.dumps(event))\n")
+    monkeypatch.setenv("CODEX_BIN", str(tmp_path / "codex"))
+
+    class Turn(str):
+        session = SimpleNamespace(id=None, turns=0)
+
+    for _ in range(2):
+        CodexCLI(tmp_path).complete(Turn("hola"), {"type": "object"})
+    first, resumed = (json.loads(x) for x in log.read_text().splitlines())
+    assert resumed[:3] == ["exec", "resume", "t"], resumed
+    for args in (first, resumed):
+        assert "features.shell_tool=false" in args, f"FAIL · the reading has a shell: {args}"
+        assert "--strict-config" in args, f"FAIL · an unknown switch would be ignored: {args}"
