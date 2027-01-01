@@ -37,6 +37,9 @@ class CodexCLI:
         # A ChatGPT limit lasts hours, so a failed reading is not retried. With no model, no -m is passed: Codex
         # uses the account's own default, since each plan allows other models; the usage then says codex-default.
         # Its event stream does not name the model.
+        # The captions are untrusted, and the read-only sandbox still lets a shell read any file, such as the helper's
+        # .env: the shell is off. Codex ignores an unknown switch unless the config is strict, so a version that
+        # renames this one fails the reading.
         # A prompt with a `session` resumes that Codex thread; its first reading learns the thread id. Any other
         # reading keeps no session on disk.
         system, text = split(prompt)
@@ -50,6 +53,7 @@ class CodexCLI:
                 *(["-m", self.model] if self.model else []),
                 "-c", 'model_reasoning_effort="medium"', "-c", f'model_instructions_file="{tmp}/rules.md"',
                 "-c", f'web_search="{"live" if tools else "disabled"}"', "-c", "project_doc_max_bytes=0",
+                "--strict-config", "-c", "features.shell_tool=false",
                 "-c", 'sandbox_mode="read-only"', "-c", 'approval_policy="never"',
                 "--output-schema", f"{tmp}/schema.json", *([] if session else ["--ephemeral"]), "-"]
             proc = subprocess.Popen(
